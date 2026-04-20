@@ -11,6 +11,7 @@ from app.models.domain import (
     PriceBarWeekly,
     Report,
     ScoreSnapshot,
+    SignalOutcome,
     TechnicalSnapshot,
     Ticker,
 )
@@ -27,6 +28,7 @@ __all__ = [
     "PriceBarWeekly",
     "Report",
     "ScoreSnapshot",
+    "SignalOutcome",
     "TechnicalSnapshot",
     "Ticker",
 ]

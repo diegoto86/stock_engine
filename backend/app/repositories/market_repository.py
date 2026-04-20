@@ -17,6 +17,7 @@ from app.models import (
     PriceBarWeekly,
     Report,
     ScoreSnapshot,
+    SignalOutcome,
     TechnicalSnapshot,
     Ticker,
 )
@@ -164,6 +165,16 @@ class MarketRepository:
             .limit(1)
         )
 
+    def list_score_snapshots(self, limit: int | None = None) -> list[tuple[Ticker, ScoreSnapshot]]:
+        stmt = (
+            select(Ticker, ScoreSnapshot)
+            .join(ScoreSnapshot, ScoreSnapshot.ticker_id == Ticker.id)
+            .order_by(desc(ScoreSnapshot.snapshot_date), desc(ScoreSnapshot.composite_score))
+        )
+        if limit:
+            stmt = stmt.limit(limit)
+        return list(self.db.execute(stmt).all())
+
     def list_latest_scores(self, limit: int = 50) -> list[tuple[Ticker, ScoreSnapshot]]:
         latest_dates = (
             select(ScoreSnapshot.ticker_id, ScoreSnapshot.snapshot_date)
@@ -180,6 +191,32 @@ class MarketRepository:
                 & (latest_dates.c.snapshot_date == ScoreSnapshot.snapshot_date),
             )
             .order_by(desc(ScoreSnapshot.composite_score))
+            .limit(limit)
+        )
+        return list(self.db.execute(stmt).all())
+
+    def upsert_signal_outcome(self, values: dict[str, Any]) -> SignalOutcome:
+        existing = self.db.scalar(
+            select(SignalOutcome).where(
+                SignalOutcome.ticker_id == values["ticker_id"],
+                SignalOutcome.signal_date == values["signal_date"],
+                SignalOutcome.horizon_days == values["horizon_days"],
+            )
+        )
+        if existing:
+            for key, value in values.items():
+                setattr(existing, key, value)
+            return existing
+        outcome = SignalOutcome(**values)
+        self.db.add(outcome)
+        self.db.flush()
+        return outcome
+
+    def list_signal_outcomes(self, limit: int = 100) -> list[tuple[Ticker, SignalOutcome]]:
+        stmt = (
+            select(Ticker, SignalOutcome)
+            .join(SignalOutcome, SignalOutcome.ticker_id == Ticker.id)
+            .order_by(desc(SignalOutcome.signal_date), SignalOutcome.horizon_days)
             .limit(limit)
         )
         return list(self.db.execute(stmt).all())

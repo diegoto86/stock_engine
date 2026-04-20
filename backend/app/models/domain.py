@@ -143,6 +143,25 @@ class ScoreSnapshot(Base, TimestampMixin):
     reasons: Mapped[list[str]] = mapped_column(JSON)
 
 
+class SignalOutcome(Base, TimestampMixin):
+    __tablename__ = "signal_outcomes"
+    __table_args__ = (UniqueConstraint("ticker_id", "signal_date", "horizon_days", name="uq_signal_outcome"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ticker_id: Mapped[int] = mapped_column(ForeignKey("tickers.id"), index=True)
+    score_snapshot_id: Mapped[int | None] = mapped_column(ForeignKey("score_snapshots.id"), index=True)
+    signal_date: Mapped[date] = mapped_column(Date, index=True)
+    horizon_days: Mapped[int] = mapped_column(Integer, index=True)
+    entry_date: Mapped[date] = mapped_column(Date)
+    exit_date: Mapped[date] = mapped_column(Date)
+    entry_price: Mapped[float] = mapped_column(Float)
+    exit_price: Mapped[float] = mapped_column(Float)
+    forward_return: Mapped[float] = mapped_column(Float)
+    composite_score: Mapped[float] = mapped_column(Float)
+    action_label: Mapped[str] = mapped_column(String(32), index=True)
+    details: Mapped[dict | None] = mapped_column(JSON)
+
+
 class Report(Base, TimestampMixin):
     __tablename__ = "reports"
 
