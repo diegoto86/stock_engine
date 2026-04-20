@@ -1,6 +1,7 @@
 ﻿
 from app.schemas.api import (
     BacktestResultRead,
+    DataQualityRead,
     FundamentalRead,
     JobResponse,
     NewsRead,
@@ -18,6 +19,7 @@ from app.schemas.api import (
 
 __all__ = [
     "BacktestResultRead",
+    "DataQualityRead",
     "FundamentalRead",
     "JobResponse",
     "NewsRead",

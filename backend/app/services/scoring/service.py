@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.models import FundamentalSnapshot, NewsEvent, TechnicalSnapshot, Ticker
 from app.repositories import MarketRepository
+from app.services.data_quality.service import DataQualityService
 
 CALIBRATION_MIN_PEERS = 3
 CALIBRATION_BLEND = 0.30
@@ -31,6 +32,7 @@ class ScoringService:
     def __init__(self, db: Session):
         self.db = db
         self.repo = MarketRepository(db)
+        self.data_quality = DataQualityService(db)
 
     def score_all(self, symbols: list[str] | None = None, limit: int | None = None) -> dict:
         tickers = (
@@ -60,7 +62,12 @@ class ScoringService:
         technical_score, technical_reasons = self._technical_score(technical)
         context_score, context_reasons = self._context_score(news)
 
-        reasons = fundamental_reasons + technical_reasons + context_reasons
+        fundamental_score, technical_score, quality_reasons = self._apply_data_quality_adjustment(
+            symbol,
+            fundamental_score,
+            technical_score,
+        )
+        reasons = quality_reasons + fundamental_reasons + technical_reasons + context_reasons
         snapshot_date = technical.snapshot_date if technical else date.today()
         return RawScore(
             ticker=ticker,
@@ -71,6 +78,35 @@ class ScoringService:
             reasons=reasons,
             sector=fundamental.sector if fundamental else None,
         )
+
+    def _apply_data_quality_adjustment(
+        self,
+        symbol: str,
+        fundamental_score: float,
+        technical_score: float,
+    ) -> tuple[float, float, list[str]]:
+        quality = self.data_quality.evaluate_symbol(symbol)
+        completeness_score = quality["completeness_score"]
+        flags = quality["consistency_flags"]
+        penalty = 0.0
+        if completeness_score < 50:
+            penalty += 10
+        elif completeness_score < 70:
+            penalty += 5
+        if any(flag.startswith("critical_") for flag in flags):
+            penalty += 10
+        elif flags:
+            penalty += 3
+        if penalty == 0:
+            return fundamental_score, technical_score, []
+        adjusted_fundamental = round(max(0, fundamental_score - penalty), 2)
+        adjusted_technical = round(max(0, technical_score - (penalty / 2)), 2)
+        return adjusted_fundamental, adjusted_technical, [
+            (
+                f"Data quality adjustment: completeness {completeness_score:.1f}, "
+                f"flags {', '.join(flags) if flags else 'none'}, penalty {penalty:.1f}"
+            )
+        ]
 
     def _persist_score(self, raw_score: RawScore) -> dict:
         composite = round(

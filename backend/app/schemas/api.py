@@ -150,3 +150,11 @@ class SettingsRead(BaseModel):
     finnhub_configured: bool
     smtp_configured: bool
     data_dir: str
+
+
+class DataQualityRead(BaseModel):
+    symbol: str
+    completeness_score: float
+    staleness_days: dict[str, int | None]
+    consistency_flags: list[str]
+    is_acceptable: bool
