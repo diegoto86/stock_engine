@@ -1,15 +1,30 @@
+from dataclasses import dataclass
 from datetime import date
 
 from sqlalchemy.orm import Session
 
-from app.models import FundamentalSnapshot, NewsEvent, TechnicalSnapshot
+from app.models import FundamentalSnapshot, NewsEvent, TechnicalSnapshot, Ticker
 from app.repositories import MarketRepository
+
+CALIBRATION_MIN_PEERS = 3
+CALIBRATION_BLEND = 0.30
 
 
 def _score_bool(value: bool | None, positive: float = 10) -> float:
     if value is None:
         return positive / 2
     return positive if value else 0
+
+
+@dataclass
+class RawScore:
+    ticker: Ticker
+    snapshot_date: date
+    fundamental_score: float
+    technical_score: float
+    context_score: float
+    reasons: list[str]
+    sector: str | None
 
 
 class ScoringService:
@@ -23,11 +38,19 @@ class ScoringService:
             if symbols
             else self.repo.list_tickers(limit=limit)
         )
-        items = [self.score_symbol(ticker.symbol) for ticker in tickers]
+        raw_scores = [self._build_raw_score(ticker.symbol) for ticker in tickers]
+        calibrated_scores = self._calibrate_scores(raw_scores)
+        items = [self._persist_score(raw_score) for raw_score in calibrated_scores]
         self.db.commit()
         return {"scored": len(items), "items": items}
 
     def score_symbol(self, symbol: str) -> dict:
+        raw_score = self._build_raw_score(symbol)
+        item = self._persist_score(raw_score)
+        self.db.commit()
+        return item
+
+    def _build_raw_score(self, symbol: str) -> RawScore:
         ticker = self.repo.get_ticker(symbol) or self.repo.upsert_ticker(symbol)
         fundamental = self.repo.latest_fundamental(ticker.id)
         technical = self.repo.latest_technical(ticker.id)
@@ -37,23 +60,101 @@ class ScoringService:
         technical_score, technical_reasons = self._technical_score(technical)
         context_score, context_reasons = self._context_score(news)
 
-        composite = round((0.40 * fundamental_score) + (0.45 * technical_score) + (0.15 * context_score), 2)
-        action = self._action_label(composite, fundamental_score, technical_score, context_score)
         reasons = fundamental_reasons + technical_reasons + context_reasons
         snapshot_date = technical.snapshot_date if technical else date.today()
+        return RawScore(
+            ticker=ticker,
+            snapshot_date=snapshot_date,
+            fundamental_score=fundamental_score,
+            technical_score=technical_score,
+            context_score=context_score,
+            reasons=reasons,
+            sector=fundamental.sector if fundamental else None,
+        )
+
+    def _persist_score(self, raw_score: RawScore) -> dict:
+        composite = round(
+            (0.40 * raw_score.fundamental_score)
+            + (0.45 * raw_score.technical_score)
+            + (0.15 * raw_score.context_score),
+            2,
+        )
+        action = self._action_label(
+            composite,
+            raw_score.fundamental_score,
+            raw_score.technical_score,
+            raw_score.context_score,
+        )
         self.repo.upsert_score(
-            ticker.id,
-            snapshot_date,
+            raw_score.ticker.id,
+            raw_score.snapshot_date,
             {
-                "fundamental_score": fundamental_score,
-                "technical_score": technical_score,
-                "context_score": context_score,
+                "fundamental_score": raw_score.fundamental_score,
+                "technical_score": raw_score.technical_score,
+                "context_score": raw_score.context_score,
                 "composite_score": composite,
                 "action_label": action,
-                "reasons": reasons[:12],
+                "reasons": raw_score.reasons[:12],
             },
         )
-        return {"symbol": symbol, "composite_score": composite, "action_label": action, "reasons": reasons[:5]}
+        return {
+            "symbol": raw_score.ticker.symbol,
+            "composite_score": composite,
+            "action_label": action,
+            "reasons": raw_score.reasons[:5],
+        }
+
+    def _calibrate_scores(self, raw_scores: list[RawScore]) -> list[RawScore]:
+        by_sector: dict[str, list[RawScore]] = {}
+        for raw_score in raw_scores:
+            if raw_score.sector:
+                by_sector.setdefault(raw_score.sector, []).append(raw_score)
+
+        calibrated = []
+        for raw_score in raw_scores:
+            peers = by_sector.get(raw_score.sector or "", [])
+            if len(peers) < CALIBRATION_MIN_PEERS:
+                calibrated.append(raw_score)
+                continue
+
+            fundamental = self._blend_with_percentile(
+                raw_score.fundamental_score,
+                [peer.fundamental_score for peer in peers],
+            )
+            technical = self._blend_with_percentile(
+                raw_score.technical_score,
+                [peer.technical_score for peer in peers],
+            )
+            reasons = raw_score.reasons + [
+                (
+                    f"Sector calibration {raw_score.sector}: "
+                    f"fundamental {raw_score.fundamental_score:.1f}->{fundamental:.1f}, "
+                    f"technical {raw_score.technical_score:.1f}->{technical:.1f} "
+                    f"using {len(peers)} peers"
+                )
+            ]
+            calibrated.append(
+                RawScore(
+                    ticker=raw_score.ticker,
+                    snapshot_date=raw_score.snapshot_date,
+                    fundamental_score=fundamental,
+                    technical_score=technical,
+                    context_score=raw_score.context_score,
+                    reasons=reasons,
+                    sector=raw_score.sector,
+                )
+            )
+        return calibrated
+
+    def _blend_with_percentile(self, value: float, peer_values: list[float]) -> float:
+        percentile_score = self._percentile_score(value, peer_values)
+        calibrated = (value * (1 - CALIBRATION_BLEND)) + (percentile_score * CALIBRATION_BLEND)
+        return round(max(0, min(100, calibrated)), 2)
+
+    def _percentile_score(self, value: float, peer_values: list[float]) -> float:
+        below = sum(1 for peer_value in peer_values if peer_value < value)
+        equal = sum(1 for peer_value in peer_values if peer_value == value)
+        return round(100 * ((below + (0.5 * equal)) / len(peer_values)), 2)
 
     def _fundamental_score(self, f: FundamentalSnapshot | None) -> tuple[float, list[str]]:
         if not f:
