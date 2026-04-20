@@ -15,8 +15,17 @@ def list_backtests(db: Session = Depends(db_session)) -> list[dict]:
 
 
 @router.post("/{ticker}")
-def run_backtest(ticker: str, db: Session = Depends(db_session)) -> dict:
-    return BacktestingService(db).run_for_symbol(ticker)
+def run_backtest(
+    ticker: str,
+    commission_bps: float = 5.0,
+    slippage_bps: float = 10.0,
+    db: Session = Depends(db_session),
+) -> dict:
+    return BacktestingService(db).run_for_symbol(
+        ticker,
+        commission_bps=commission_bps,
+        slippage_bps=slippage_bps,
+    )
 
 
 @router.get("/{ticker}/seasonality")
