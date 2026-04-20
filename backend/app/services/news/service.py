@@ -35,9 +35,16 @@ class NewsService:
         )
         if not settings.finnhub_api_key or settings.finnhub_api_key.startswith("your_"):
             return {"status": "skipped", "reason": "FINNHUB_API_KEY not configured", "refreshed": 0}
-        results = [self.refresh_symbol(ticker.symbol) for ticker in tickers]
+        results = []
+        errors = []
+        for ticker in tickers:
+            try:
+                results.append(self.refresh_symbol(ticker.symbol))
+            except Exception as exc:
+                errors.append({"symbol": ticker.symbol, "error": str(exc)})
         self.db.commit()
-        return {"status": "ok", "refreshed": len(results), "items": results}
+        status = "partial" if errors else "ok"
+        return {"status": status, "refreshed": len(results), "items": results, "errors": errors}
 
     def refresh_symbol(self, symbol: str) -> dict:
         ticker = self.repo.upsert_ticker(symbol)
