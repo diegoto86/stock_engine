@@ -241,6 +241,34 @@ class ScoringService:
         if t.drawdown_3m is not None:
             score += 8 if -0.20 <= t.drawdown_3m <= -0.04 else -6 if t.drawdown_3m < -0.35 else 0
             reasons.append(f"Drawdown from 3m high {t.drawdown_3m:.1%}")
+        if t.momentum_1m is not None:
+            if 0.00 <= t.momentum_1m <= 0.12:
+                score += 5
+                reasons.append(f"Positive 1m momentum {t.momentum_1m:.1%}")
+            elif t.momentum_1m < -0.10:
+                score -= 5
+                reasons.append(f"Weak 1m momentum {t.momentum_1m:.1%}")
+        if t.momentum_3m is not None:
+            if 0.03 <= t.momentum_3m <= 0.25:
+                score += 8
+                reasons.append(f"Constructive 3m momentum {t.momentum_3m:.1%}")
+            elif t.momentum_3m < -0.15:
+                score -= 8
+                reasons.append(f"Weak 3m momentum {t.momentum_3m:.1%}")
+        if t.momentum_6m is not None:
+            if t.momentum_6m > 0.05:
+                score += 5
+                reasons.append(f"Positive 6m trend {t.momentum_6m:.1%}")
+            elif t.momentum_6m < -0.20:
+                score -= 6
+                reasons.append(f"Negative 6m trend {t.momentum_6m:.1%}")
+        if t.volatility_20d is not None:
+            if 0.10 <= t.volatility_20d <= 0.45:
+                score += 4
+                reasons.append(f"Manageable 20d volatility {t.volatility_20d:.1%}")
+            elif t.volatility_20d > 0.70:
+                score -= 8
+                reasons.append(f"High 20d volatility {t.volatility_20d:.1%}")
         if t.relative_volume is not None and t.relative_volume > 1.5:
             score += 5
             reasons.append(f"Elevated relative volume {t.relative_volume:.1f}x")

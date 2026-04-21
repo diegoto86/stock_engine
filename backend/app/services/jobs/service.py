@@ -16,10 +16,10 @@ class AnalysisJobService:
         self.db = db
         self.repo = MarketRepository(db)
 
-    def run_daily(self, limit: int | None = 25) -> dict:
+    def run_daily(self, limit: int | None = None) -> dict:
         return self._run("daily", limit=limit, refresh_fundamentals=True)
 
-    def run_weekly(self, limit: int | None = 50) -> dict:
+    def run_weekly(self, limit: int | None = None) -> dict:
         return self._run("weekly", limit=limit, refresh_fundamentals=True)
 
     def run_quarterly(self, limit: int | None = None) -> dict:

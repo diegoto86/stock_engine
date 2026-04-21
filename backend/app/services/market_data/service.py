@@ -38,9 +38,9 @@ class MarketDataService:
 
     def refresh_symbol(self, symbol: str, period: str = "2y") -> dict:
         ticker = self.repo.upsert_ticker(symbol)
-        frame = yf.download(symbol, period=period, interval="1d", auto_adjust=False, progress=False)
+        frame = yf.download(ticker.symbol, period=period, interval="1d", auto_adjust=False, progress=False)
         if frame.empty:
-            return {"symbol": symbol, "daily_rows": 0, "weekly_rows": 0, "status": "no_data"}
+            return {"symbol": ticker.symbol, "daily_rows": 0, "weekly_rows": 0, "status": "no_data"}
 
         if isinstance(frame.columns, pd.MultiIndex):
             frame.columns = frame.columns.get_level_values(0)

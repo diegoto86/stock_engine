@@ -87,9 +87,19 @@ class ScoreRead(BaseModel):
     reasons: list[str]
 
 
+class TradePlanRead(BaseModel):
+    entry_low: float
+    entry_high: float
+    exit_low: float
+    exit_high: float
+    basis: str
+
+
 class OpportunityRead(BaseModel):
     ticker: TickerRead
     score: ScoreRead
+    trade_plan: TradePlanRead | None = None
+
 
 
 class StockDetailRead(BaseModel):

@@ -9,12 +9,12 @@ router = APIRouter()
 
 
 @router.post("/run-daily", status_code=status.HTTP_202_ACCEPTED, response_model=JobResponse)
-def run_daily_job(limit: int = 25, db: Session = Depends(db_session)) -> dict:
+def run_daily_job(limit: int | None = None, db: Session = Depends(db_session)) -> dict:
     return AnalysisJobService(db).run_daily(limit=limit)
 
 
 @router.post("/run-weekly", status_code=status.HTTP_202_ACCEPTED, response_model=JobResponse)
-def run_weekly_job(limit: int = 50, db: Session = Depends(db_session)) -> dict:
+def run_weekly_job(limit: int | None = None, db: Session = Depends(db_session)) -> dict:
     return AnalysisJobService(db).run_weekly(limit=limit)
 
 

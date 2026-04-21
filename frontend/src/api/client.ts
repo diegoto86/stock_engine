@@ -16,7 +16,7 @@ export const api = {
   health: () => request<{ status: string }>("/api/v1/health"),
   settings: () => request<AppSettings>("/api/v1/settings"),
   universe: () => request<UniverseSummary>("/api/v1/universe"),
-  opportunities: () => request<Opportunity[]>("/api/v1/opportunities/latest?limit=500"),
+  opportunities: (limit = 500) => request<Opportunity[]>(`/api/v1/opportunities/latest?limit=${limit}`),
   stock: (ticker: string) => request<StockDetail>(`/api/v1/stocks/${ticker}`),
   reports: () => request<Report[]>("/api/v1/reports"),
   latestReport: () => request<Report>("/api/v1/reports/latest"),
@@ -25,13 +25,22 @@ export const api = {
   refreshMarketData: (symbols?: string[]) =>
     request<{ refreshed: number }>("/api/v1/market-data/refresh", {
       method: "POST",
-      body: JSON.stringify({ symbols, period: "2y", limit: symbols ? undefined : 500 })
+      body: JSON.stringify({ symbols, period: "2y", limit: undefined })
     }),
-  runDaily: () => request<{ status: string; message: string; report_id?: number }>("/api/v1/jobs/run-daily?limit=500", { method: "POST" }),
-  runWeekly: () => request<{ status: string; message: string; report_id?: number }>("/api/v1/jobs/run-weekly?limit=500", { method: "POST" }),
+  runDaily: () => request<{ status: string; message: string; report_id?: number }>("/api/v1/jobs/run-daily", { method: "POST" }),
+  runWeekly: () => request<{ status: string; message: string; report_id?: number }>("/api/v1/jobs/run-weekly", { method: "POST" }),
   refreshOutcomes: () => request<{ status: string; upserted: number; pending: number }>("/api/v1/outcomes/refresh?limit=500", { method: "POST" }),
   generateReport: () => request<{ report_id: number; email_status: string; email_preview: string }>("/api/v1/reports/generate", { method: "POST" }),
-  runBacktest: (ticker: string) => request<BacktestResult | { status: string; symbol: string }>(`/api/v1/backtests/${ticker}`, { method: "POST" })
+  runBacktest: (ticker: string, historyPeriod?: string) =>
+    request<BacktestResult | { status: string; symbol: string; history_period?: string; bar_count?: number }>(
+      `/api/v1/backtests/${encodeURIComponent(ticker)}${historyPeriod ? `?history_period=${encodeURIComponent(historyPeriod)}` : ""}`,
+      { method: "POST" }
+    ),
+  compareBacktests: (symbols?: string, historyPeriod?: string) =>
+    request<{ compared: number; items: BacktestResult[] }>(
+      `/api/v1/backtests/compare?limit=25${symbols ? `&symbols=${encodeURIComponent(symbols)}` : ""}${historyPeriod ? `&history_period=${encodeURIComponent(historyPeriod)}` : ""}`,
+      { method: "POST" }
+    )
 };
 
 export type Ticker = {
@@ -54,9 +63,18 @@ export type Score = {
   reasons: string[];
 };
 
+export type TradePlan = {
+  entry_low: number;
+  entry_high: number;
+  exit_low: number;
+  exit_high: number;
+  basis: string;
+};
+
 export type Opportunity = {
   ticker: Ticker;
   score: Score;
+  trade_plan?: TradePlan | null;
 };
 
 export type UniverseSymbol = {
@@ -108,6 +126,29 @@ export type BacktestResult = {
   max_drawdown?: number | null;
   trade_count: number;
   average_trade_duration?: number | null;
+  details?: {
+    annualized_return?: number | null;
+    buy_hold_return?: number | null;
+    buy_hold_annualized?: number | null;
+    benchmark_delta?: number | null;
+    profit_factor?: number | null;
+    average_win?: number | null;
+    average_loss?: number | null;
+    expectancy?: number | null;
+    sharpe?: number | null;
+    sortino?: number | null;
+    calmar?: number | null;
+    largest_win?: number | null;
+    largest_loss?: number | null;
+    reliability?: string | null;
+    bar_count?: number | null;
+    history_period?: string | null;
+    history_years?: number | null;
+    avg_trade_return_ci?: { low: number; high: number } | null;
+    yearly?: Array<{ year: number; return: number; max_drawdown: number }>;
+    exposure_pct?: number | null;
+    [key: string]: unknown;
+  } | null;
 };
 
 export type AppSettings = {

@@ -35,6 +35,7 @@ class FundamentalsService:
     def refresh_symbol(self, symbol: str) -> dict:
         ticker = self.repo.upsert_ticker(symbol)
         info = yf.Ticker(symbol).info or {}
+        ticker.name = info.get("shortName") or info.get("longName") or ticker.name
         free_cash_flow = _num(info, "freeCashflow")
         values = {
             "market_cap": _num(info, "marketCap"),

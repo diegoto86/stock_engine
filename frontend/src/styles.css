@@ -113,24 +113,48 @@ input {
 }
 
 .funnel-panel {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
+  border-color: #bdd5ce;
+  background: linear-gradient(135deg, #f7fbff 0%, #e8f4ef 58%, #edf7e8 100%);
+  padding: 14px;
+}
+
+.funnel-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.funnel-heading span {
+  margin-bottom: 0;
+}
+
+.funnel-heading strong {
+  font-size: 18px;
 }
 
 .funnel-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 10px;
-  margin: 16px 0;
+  gap: 8px;
+  margin: 12px 0;
 }
 
 .funnel-grid div {
-  border: 1px solid #d8e0e7;
+  border: 1px solid rgba(129, 171, 158, 0.55);
   border-radius: 8px;
-  padding: 10px;
+  background: rgba(255, 255, 255, 0.66);
+  padding: 8px;
+}
+
+.funnel-grid span {
+  font-size: 12px;
+  margin-bottom: 4px;
 }
 
 .funnel-grid strong {
-  font-size: 20px;
+  font-size: 17px;
 }
 
 .symbol-list {
@@ -139,17 +163,25 @@ input {
 
 .status {
   margin-top: auto;
-  border-radius: 8px;
-  padding: 10px 12px;
+  align-self: flex-start;
+  border-radius: 999px;
+  color: #4d5f6c;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding: 7px 12px;
   background: #eef2f5;
+  text-transform: uppercase;
 }
 
 .status.online {
   background: #dff3e8;
+  color: #146239;
 }
 
 .status.offline {
   background: #f8e1df;
+  color: #9d2d24;
 }
 
 main {
@@ -160,9 +192,25 @@ section {
   max-width: 980px;
 }
 
+.dashboard-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
 h2 {
   margin: 8px 0 24px;
   font-size: 36px;
+}
+
+.latest-analysis {
+  min-width: 190px;
+  padding: 14px 16px;
+}
+
+.latest-analysis strong {
+  font-size: 18px;
 }
 
 .metric-grid {
@@ -196,6 +244,42 @@ table {
   background: #ffffff;
 }
 
+.ticker-symbol {
+  cursor: help;
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: #b8c6d1;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.reason-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 520px;
+}
+
+.reason-pill {
+  border: 1px solid #cbd8df;
+  border-radius: 999px;
+  background: #f6f9fb;
+  color: #24323d;
+  display: inline-flex;
+  gap: 5px;
+  max-width: 250px;
+  overflow: hidden;
+  padding: 5px 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reason-pill strong {
+  color: #1f6f43;
+  flex: 0 0 auto;
+  font-size: inherit;
+}
+
 pre {
   overflow: auto;
   border: 1px solid #d8e0e7;
@@ -209,6 +293,79 @@ td {
   border-bottom: 1px solid #d8e0e7;
   padding: 12px;
   text-align: left;
+}
+
+.compact-opportunity-table {
+  table-layout: fixed;
+}
+
+.compact-opportunity-table th,
+.compact-opportunity-table td {
+  font-size: 13px;
+  padding: 9px 7px;
+  white-space: nowrap;
+}
+
+.compact-opportunity-table th:first-child,
+.compact-opportunity-table td:first-child {
+  width: 78px;
+}
+
+.compact-opportunity-table th:nth-child(6),
+.compact-opportunity-table td:nth-child(6),
+.compact-opportunity-table th:nth-child(7),
+.compact-opportunity-table td:nth-child(7) {
+  width: 118px;
+}
+
+.opportunities-table th:first-child,
+.opportunities-table td:first-child {
+  width: 82px;
+}
+
+.opportunities-table th:nth-child(2),
+.opportunities-table td:nth-child(2),
+.opportunities-table th:nth-child(3),
+.opportunities-table td:nth-child(3),
+.opportunities-table th:nth-child(4),
+.opportunities-table td:nth-child(4),
+.opportunities-table th:nth-child(5),
+.opportunities-table td:nth-child(5) {
+  width: 66px;
+}
+
+.opportunities-table th:nth-child(8),
+.opportunities-table td:nth-child(8) {
+  width: 104px;
+}
+
+.opportunities-table th:nth-child(9),
+.opportunities-table td:nth-child(9) {
+  white-space: normal;
+}
+
+.backtest-table th,
+.backtest-table td {
+  font-size: 12px;
+  padding: 8px 6px;
+}
+
+.backtest-table th:first-child,
+.backtest-table td:first-child {
+  width: 74px;
+}
+
+.backtest-table th:nth-child(2),
+.backtest-table td:nth-child(2) {
+  width: 134px;
+}
+
+.price-range {
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: #8a99a5;
 }
 
 @media (max-width: 760px) {
@@ -227,6 +384,15 @@ td {
 
   .metric-grid {
     grid-template-columns: 1fr;
+  }
+
+  .dashboard-heading {
+    display: block;
+  }
+
+  .latest-analysis {
+    margin-bottom: 20px;
+    min-width: 0;
   }
 
   .funnel-grid {

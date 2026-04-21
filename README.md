@@ -104,7 +104,7 @@ data/      Local ignored data folders for raw data, snapshots, reports, and back
 
 ## MVP Limitations
 
-- Universe seed includes representative Nasdaq 100 and S&P 500 subsets plus selected European large caps, not full index membership.
+- Universe seed includes an expanded large-cap watch universe across Nasdaq 100 names, S&P 500 leaders, and selected European large caps. Index membership is curated in code and should be refreshed periodically.
 - yfinance data can be incomplete or rate-limited.
 - Finnhub news is skipped unless `FINNHUB_API_KEY` is configured.
 - SMTP email sending is skipped unless SMTP settings are configured.

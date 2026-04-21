@@ -12,6 +12,16 @@ def _last(series: pd.Series) -> float | None:
     return None if value is None or pd.isna(value) else float(value)
 
 
+def _period_return(series: pd.Series, periods: int) -> float | None:
+    if len(series.dropna()) <= periods:
+        return None
+    current = series.iloc[-1]
+    previous = series.iloc[-periods - 1]
+    if pd.isna(current) or pd.isna(previous) or previous == 0:
+        return None
+    return float((current / previous) - 1)
+
+
 def rsi(series: pd.Series, period: int = 14) -> pd.Series:
     delta = series.diff()
     gain = delta.clip(lower=0).rolling(period).mean()
@@ -57,6 +67,7 @@ class TechnicalsService:
         avg_20d_volume = volume.rolling(20).mean()
         high_3m = close.rolling(63).max()
         high_6m = close.rolling(126).max()
+        daily_returns = close.pct_change()
 
         weekly_rsi = None
         if weekly:
@@ -80,6 +91,10 @@ class TechnicalsService:
             "relative_volume": None if not avg_vol else float(volume.iloc[-1]) / avg_vol,
             "drawdown_3m": None if pd.isna(high_3m.iloc[-1]) else (latest_close / high_3m.iloc[-1]) - 1,
             "drawdown_6m": None if pd.isna(high_6m.iloc[-1]) else (latest_close / high_6m.iloc[-1]) - 1,
+            "momentum_1m": _period_return(close, 21),
+            "momentum_3m": _period_return(close, 63),
+            "momentum_6m": _period_return(close, 126),
+            "volatility_20d": _last(daily_returns.rolling(20).std() * np.sqrt(252)),
         }
         snapshot_date = df["date"].iloc[-1] if isinstance(df["date"].iloc[-1], date) else date.today()
         self.repo.upsert_technical(ticker.id, snapshot_date, values)

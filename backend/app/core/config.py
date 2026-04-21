@@ -43,6 +43,16 @@ class Settings(BaseSettings):
     finnhub_api_key: str | None = None
     default_history_period: str = "2y"
 
+    scheduler_enabled: bool = False
+    scheduler_timezone: str = "Europe/Paris"
+    scheduler_daily_hour: int = 22
+    scheduler_daily_minute: int = 0
+    scheduler_weekly_day: str = "sat"
+    scheduler_weekly_hour: int = 8
+    scheduler_weekly_minute: int = 0
+    scheduler_quarterly_hour: int = 8
+    scheduler_quarterly_minute: int = 30
+
     @property
     def sqlalchemy_database_uri(self) -> str:
         if self.database_url:

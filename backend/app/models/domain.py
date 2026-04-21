@@ -112,6 +112,10 @@ class TechnicalSnapshot(Base, TimestampMixin):
     relative_volume: Mapped[float | None] = mapped_column(Float)
     drawdown_3m: Mapped[float | None] = mapped_column(Float)
     drawdown_6m: Mapped[float | None] = mapped_column(Float)
+    momentum_1m: Mapped[float | None] = mapped_column(Float)
+    momentum_3m: Mapped[float | None] = mapped_column(Float)
+    momentum_6m: Mapped[float | None] = mapped_column(Float)
+    volatility_20d: Mapped[float | None] = mapped_column(Float)
 
 
 class NewsEvent(Base, TimestampMixin):

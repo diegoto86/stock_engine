@@ -43,7 +43,7 @@ export default function App() {
       case "settings":
         return <Settings />;
       default:
-        return <Dashboard apiStatus={apiStatus} />;
+        return <Dashboard />;
     }
   };
 

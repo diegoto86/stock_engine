@@ -21,6 +21,7 @@ from app.models import (
     TechnicalSnapshot,
     Ticker,
 )
+from app.services.symbols.service import normalize_symbol
 
 
 class MarketRepository:
@@ -36,7 +37,7 @@ class MarketRepository:
         return list(self.db.scalars(stmt))
 
     def get_ticker(self, symbol: str) -> Ticker | None:
-        return self.db.scalar(select(Ticker).where(Ticker.symbol == symbol.upper()))
+        return self.db.scalar(select(Ticker).where(Ticker.symbol == normalize_symbol(symbol)))
 
     def upsert_ticker(
         self,
@@ -46,7 +47,8 @@ class MarketRepository:
         region: str | None = None,
         universe: str | None = "manual",
     ) -> Ticker:
-        ticker = self.get_ticker(symbol)
+        normalized_symbol = normalize_symbol(symbol)
+        ticker = self.get_ticker(normalized_symbol)
         if ticker:
             ticker.name = name or ticker.name
             ticker.exchange = exchange or ticker.exchange
@@ -56,7 +58,7 @@ class MarketRepository:
             ticker.is_active = True
             return ticker
         ticker = Ticker(
-            symbol=symbol.upper(),
+            symbol=normalized_symbol,
             name=name,
             exchange=exchange,
             region=region,
