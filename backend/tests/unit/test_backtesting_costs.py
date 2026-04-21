@@ -34,6 +34,13 @@ def test_max_drawdown_uses_daily_equity_curve() -> None:
     assert round(service._max_drawdown(equity), 4) == -0.25
 
 
+def test_risk_metrics_return_none_for_flat_or_single_downside_series() -> None:
+    service = BacktestingService.__new__(BacktestingService)
+
+    assert service._sharpe(pd.Series([0.0, 0.0, 0.0])) is None
+    assert service._sortino(pd.Series([0.01, -0.01, 0.02])) is None
+
+
 def test_yearly_breakdown_returns_calendar_year_metrics() -> None:
     service = BacktestingService.__new__(BacktestingService)
     daily_equity = pd.DataFrame(

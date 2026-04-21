@@ -10,8 +10,12 @@ FUNDAMENTAL_FIELDS = (
     "industry",
     "revenue_growth",
     "earnings_growth",
+    "gross_margin",
+    "net_margin",
     "operating_margin",
     "trailing_pe",
+    "enterprise_to_ebitda",
+    "free_cash_flow_margin",
     "free_cash_flow_positive",
     "return_on_equity",
 )
@@ -116,8 +120,33 @@ class DataQualityService:
         if fundamental:
             if fundamental.return_on_equity is not None and abs(fundamental.return_on_equity) > 2:
                 flags.append("fundamental_outlier_return_on_equity")
+            if (
+                getattr(fundamental, "return_on_equity", None) is not None
+                and getattr(fundamental, "return_on_equity", None) < 0
+                and getattr(fundamental, "return_on_invested_capital", None) is not None
+                and getattr(fundamental, "return_on_invested_capital", None) > 0.20
+            ):
+                flags.append("fundamental_suspicious_negative_roe_high_roic")
             if fundamental.trailing_pe is not None and (fundamental.trailing_pe <= 0 or fundamental.trailing_pe > 150):
                 flags.append("fundamental_outlier_trailing_pe")
+            has_negative_margin = any(
+                margin is not None and margin < 0
+                for margin in (
+                    getattr(fundamental, "gross_margin", None),
+                    getattr(fundamental, "net_margin", None),
+                    getattr(fundamental, "operating_margin", None),
+                    getattr(fundamental, "free_cash_flow_margin", None),
+                )
+            )
+            high_valuation = (
+                getattr(fundamental, "trailing_pe", None) is not None
+                and getattr(fundamental, "trailing_pe", None) > 60
+            ) or (
+                getattr(fundamental, "enterprise_to_ebitda", None) is not None
+                and getattr(fundamental, "enterprise_to_ebitda", None) > 35
+            )
+            if has_negative_margin and high_valuation:
+                flags.append("fundamental_suspicious_negative_margins_high_valuation")
             if fundamental.debt_to_equity is not None and fundamental.debt_to_equity < 0:
                 flags.append("fundamental_invalid_debt_to_equity")
         if technical:

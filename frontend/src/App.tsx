@@ -1,25 +1,19 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import AppLayout from "./layouts/AppLayout";
 import Backtests from "./pages/Backtests";
-import Dashboard from "./pages/Dashboard";
-import Opportunities from "./pages/Opportunities";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
-import StockDetail from "./pages/StockDetail";
 
-export type PageKey = "dashboard" | "opportunities" | "stock" | "backtests" | "reports" | "settings";
+export type PageKey = "topPicks" | "reports" | "settings";
 
 const pages: Record<PageKey, string> = {
-  dashboard: "Dashboard",
-  opportunities: "Opportunities",
-  stock: "Stock Detail",
-  backtests: "Backtests",
+  topPicks: "Top Picks",
   reports: "Reports",
   settings: "Settings"
 };
 
 export default function App() {
-  const [page, setPage] = useState<PageKey>("dashboard");
+  const [page, setPage] = useState<PageKey>("topPicks");
   const [apiStatus, setApiStatus] = useState("checking");
 
   useEffect(() => {
@@ -32,18 +26,12 @@ export default function App() {
 
   const renderPage = () => {
     switch (page) {
-      case "opportunities":
-        return <Opportunities />;
-      case "stock":
-        return <StockDetail />;
-      case "backtests":
-        return <Backtests />;
       case "reports":
         return <Reports />;
       case "settings":
         return <Settings />;
       default:
-        return <Dashboard />;
+        return <Backtests />;
     }
   };
 

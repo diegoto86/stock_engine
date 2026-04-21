@@ -37,13 +37,31 @@ class FundamentalRead(BaseModel):
     industry: str | None = None
     revenue_growth: float | None = None
     earnings_growth: float | None = None
+    revenue_cagr_3y: float | None = None
+    revenue_cagr_5y: float | None = None
+    eps_cagr_3y: float | None = None
+    eps_cagr_5y: float | None = None
+    fcf_cagr_3y: float | None = None
+    fcf_cagr_5y: float | None = None
+    gross_margin: float | None = None
+    net_margin: float | None = None
     operating_margin: float | None = None
     trailing_pe: float | None = None
     forward_pe: float | None = None
     price_to_book: float | None = None
+    enterprise_to_ebitda: float | None = None
     debt_to_equity: float | None = None
+    total_debt: float | None = None
+    total_cash: float | None = None
+    ebitda: float | None = None
+    total_revenue: float | None = None
+    free_cash_flow: float | None = None
+    free_cash_flow_margin: float | None = None
+    current_ratio: float | None = None
+    interest_coverage: float | None = None
     free_cash_flow_positive: bool | None = None
     return_on_equity: float | None = None
+    return_on_invested_capital: float | None = None
 
 
 class TechnicalRead(BaseModel):
@@ -83,6 +101,10 @@ class ScoreRead(BaseModel):
     technical_score: float
     context_score: float
     composite_score: float
+    fundamental_score_v2: float | None = None
+    fundamental_components_v2: dict[str, Any] | None = None
+    data_quality_flag: str | None = None
+    data_quality_penalty: float | None = None
     action_label: str
     reasons: list[str]
 

@@ -96,6 +96,86 @@ input {
   padding: 10px 12px;
 }
 
+select {
+  border: 1px solid #b8c6d1;
+  border-radius: 8px;
+  background: #ffffff;
+  font: inherit;
+  padding: 10px 12px;
+}
+
+select:disabled {
+  background: #eef2f5;
+  color: #8a99a5;
+}
+
+.portfolio-form {
+  margin-top: -10px;
+}
+
+.portfolio-form input[type="number"] {
+  width: 90px;
+}
+
+.pipeline-control {
+  margin-bottom: 22px;
+}
+
+.pipeline-control strong {
+  display: block;
+  font-size: 18px;
+  margin-bottom: 14px;
+}
+
+.pipeline-control input[type="number"] {
+  width: 86px;
+}
+
+.screener-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.screener-summary article {
+  padding: 12px;
+}
+
+.screener-summary article strong {
+  font-size: 22px;
+}
+
+.screener-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0 6px;
+}
+
+.screener-filters input {
+  min-width: 180px;
+}
+
+.pipeline-funnel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.pipeline-funnel span {
+  border: 1px solid #d8e0e7;
+  border-radius: 999px;
+  background: #f6f9fb;
+  color: #4d5f6c;
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  margin: 0;
+  padding: 5px 8px;
+}
+
 .error {
   color: #9d2d24;
 }
@@ -244,6 +324,14 @@ table {
   background: #ffffff;
 }
 
+.table-scroll {
+  border: 1px solid #d8e0e7;
+  border-radius: 8px;
+  max-width: 100%;
+  overflow: auto;
+  background: #ffffff;
+}
+
 .ticker-symbol {
   cursor: help;
   font-weight: 800;
@@ -358,6 +446,165 @@ td {
 .backtest-table th:nth-child(2),
 .backtest-table td:nth-child(2) {
   width: 134px;
+}
+
+.backtest-table th:nth-child(3),
+.backtest-table td:nth-child(3) {
+  width: 118px;
+}
+
+.pipeline-page {
+  max-width: 1220px;
+}
+
+.pipeline-table th,
+.pipeline-table td {
+  font-size: 12px;
+  line-height: 1.25;
+  padding: 10px 8px;
+  vertical-align: middle;
+}
+
+.pipeline-table {
+  min-width: 1960px;
+  table-layout: fixed;
+}
+
+.pipeline-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f7f9fb;
+  border-bottom: 1px solid #c9d4dd;
+}
+
+.col-rank { width: 56px; }
+.col-symbol { width: 96px; }
+.col-score { width: 86px; }
+.col-decision { width: 148px; }
+.col-signal { width: 136px; }
+.col-gates { width: 72px; }
+.col-range { width: 112px; }
+.col-strategy { width: 124px; }
+.col-regime { width: 128px; }
+.col-metric { width: 84px; }
+.col-small { width: 72px; }
+.col-sample { width: 96px; }
+
+.rank-cell {
+  color: #60717f;
+}
+
+.sticky-symbol {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #ffffff;
+  box-shadow: 1px 0 0 #d8e0e7;
+}
+
+.pipeline-table thead th:nth-child(2) {
+  left: 0;
+  z-index: 3;
+  position: sticky;
+  box-shadow: 1px 0 0 #c9d4dd;
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.strong-score {
+  color: #172026;
+  font-weight: 800;
+}
+
+.range-col {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pill {
+  border: 1px solid #d8e0e7;
+  border-radius: 999px;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 4px 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.action-buy_now {
+  background: #dff3e8;
+  border-color: #a9cfc0;
+  color: #146239;
+}
+
+.action-watch_closely {
+  background: #fff7db;
+  border-color: #e4cf8c;
+  color: #735b10;
+}
+
+.decision-top_pick {
+  background: #dff3e8;
+  border-color: #a9cfc0;
+  color: #146239;
+}
+
+.decision-candidate {
+  background: #e9f3ef;
+  border-color: #bdd5ce;
+  color: #1f6f43;
+}
+
+.decision-watch,
+.decision-insufficient_evidence,
+.decision-wait_for_setup {
+  background: #fff7db;
+  border-color: #e4cf8c;
+  color: #735b10;
+}
+
+.decision-reject,
+.decision-blocked_by_news {
+  background: #f8e1df;
+  border-color: #e8aaa4;
+  color: #9d2d24;
+}
+
+.strategy-pill {
+  background: #eef2f5;
+  color: #334653;
+}
+
+.regime-pill {
+  background: #f6f9fb;
+  color: #4d5f6c;
+}
+
+.gate-pass {
+  background: #dff3e8;
+  border-color: #a9cfc0;
+  color: #146239;
+}
+
+.gate-fail {
+  background: #fff7db;
+  border-color: #e4cf8c;
+  color: #735b10;
+}
+
+.positive-number {
+  color: #146239;
+  font-weight: 700;
+}
+
+.negative-number {
+  color: #9d2d24;
+  font-weight: 700;
 }
 
 .price-range {

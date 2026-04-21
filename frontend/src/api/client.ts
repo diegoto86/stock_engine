@@ -20,7 +20,7 @@ export const api = {
   stock: (ticker: string) => request<StockDetail>(`/api/v1/stocks/${ticker}`),
   reports: () => request<Report[]>("/api/v1/reports"),
   latestReport: () => request<Report>("/api/v1/reports/latest"),
-  backtests: () => request<BacktestResult[]>("/api/v1/backtests"),
+  backtests: (limit = 100) => request<BacktestResult[]>(`/api/v1/backtests?limit=${limit}`),
   seedUniverse: () => request<{ seeded: number; universes: string[] }>("/api/v1/universe/seed", { method: "POST" }),
   refreshMarketData: (symbols?: string[]) =>
     request<{ refreshed: number }>("/api/v1/market-data/refresh", {
@@ -31,17 +31,33 @@ export const api = {
   runWeekly: () => request<{ status: string; message: string; report_id?: number }>("/api/v1/jobs/run-weekly", { method: "POST" }),
   refreshOutcomes: () => request<{ status: string; upserted: number; pending: number }>("/api/v1/outcomes/refresh?limit=500", { method: "POST" }),
   generateReport: () => request<{ report_id: number; email_status: string; email_preview: string }>("/api/v1/reports/generate", { method: "POST" }),
-  runBacktest: (ticker: string, historyPeriod?: string) =>
+  runBacktest: (ticker: string, historyPeriod?: string, options?: BacktestRunOptions) =>
     request<BacktestResult | { status: string; symbol: string; history_period?: string; bar_count?: number }>(
-      `/api/v1/backtests/${encodeURIComponent(ticker)}${historyPeriod ? `?history_period=${encodeURIComponent(historyPeriod)}` : ""}`,
+      `/api/v1/backtests/${encodeURIComponent(ticker)}${backtestQuery({ ...options, historyPeriod })}`,
       { method: "POST" }
     ),
-  compareBacktests: (symbols?: string, historyPeriod?: string) =>
+  compareBacktests: (symbols?: string, historyPeriod?: string, options?: BacktestRunOptions & { limit?: number }) =>
     request<{ compared: number; items: BacktestResult[] }>(
-      `/api/v1/backtests/compare?limit=25${symbols ? `&symbols=${encodeURIComponent(symbols)}` : ""}${historyPeriod ? `&history_period=${encodeURIComponent(historyPeriod)}` : ""}`,
+      `/api/v1/backtests/compare${backtestQuery({ ...options, symbols, historyPeriod, limit: options?.limit ?? 25 })}`,
+      { method: "POST" }
+    ),
+  runPortfolioBacktest: (topN = 10, rebalance = "monthly", historyPeriod?: string) =>
+    request<BacktestResult>(
+      `/api/v1/backtests/portfolio?top_n=${topN}&rebalance=${encodeURIComponent(rebalance)}${historyPeriod ? `&history_period=${encodeURIComponent(historyPeriod)}` : ""}`,
       { method: "POST" }
     )
 };
+
+function backtestQuery(options?: BacktestRunOptions & { symbols?: string; limit?: number }) {
+  const params = new URLSearchParams();
+  if (options?.historyPeriod) params.set("history_period", options.historyPeriod);
+  if (options?.strategyName) params.set("strategy_name", options.strategyName);
+  if (options?.mode) params.set("mode", options.mode);
+  if (options?.symbols) params.set("symbols", options.symbols);
+  if (options?.limit) params.set("limit", String(options.limit));
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
 
 export type Ticker = {
   id: number;
@@ -59,6 +75,10 @@ export type Score = {
   technical_score: number;
   context_score: number;
   composite_score: number;
+  fundamental_score_v2?: number | null;
+  fundamental_components_v2?: Record<string, unknown> | null;
+  data_quality_flag?: string | null;
+  data_quality_penalty?: number | null;
   action_label: string;
   reasons: string[];
 };
@@ -149,6 +169,12 @@ export type BacktestResult = {
     exposure_pct?: number | null;
     [key: string]: unknown;
   } | null;
+};
+
+export type BacktestRunOptions = {
+  strategyName?: string;
+  mode?: "single" | "multi";
+  historyPeriod?: string;
 };
 
 export type AppSettings = {

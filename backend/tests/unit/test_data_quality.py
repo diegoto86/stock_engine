@@ -49,8 +49,10 @@ def test_scoring_applies_data_quality_penalty() -> None:
         }
     )
 
-    fundamental, technical, reasons = service._apply_data_quality_adjustment("AAPL", 80.0, 70.0)
+    fundamental, technical, reasons, flag, penalty = service._apply_data_quality_adjustment("AAPL", 80.0, 70.0)
 
     assert fundamental == 60.0
     assert technical == 60.0
+    assert flag == "critical"
+    assert penalty == 20.0
     assert "Data quality adjustment" in reasons[0]

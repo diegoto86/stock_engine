@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.models import FundamentalSnapshot, NewsEvent, TechnicalSnapshot, Ticker
 from app.repositories import MarketRepository
 from app.services.data_quality.service import DataQualityService
+from app.services.scoring.fundamental_v2 import FundamentalScoringV2
 
 CALIBRATION_MIN_PEERS = 3
 CALIBRATION_BLEND = 0.30
@@ -26,6 +27,11 @@ class RawScore:
     context_score: float
     reasons: list[str]
     sector: str | None
+    fundamental: FundamentalSnapshot | None = None
+    fundamental_score_v2: float | None = None
+    fundamental_components_v2: dict | None = None
+    data_quality_flag: str | None = None
+    data_quality_penalty: float = 0.0
 
 
 class ScoringService:
@@ -33,6 +39,7 @@ class ScoringService:
         self.db = db
         self.repo = MarketRepository(db)
         self.data_quality = DataQualityService(db)
+        self.fundamental_v2 = FundamentalScoringV2()
 
     def score_all(self, symbols: list[str] | None = None, limit: int | None = None) -> dict:
         tickers = (
@@ -41,6 +48,7 @@ class ScoringService:
             else self.repo.list_tickers(limit=limit)
         )
         raw_scores = [self._build_raw_score(ticker.symbol) for ticker in tickers]
+        raw_scores = self._apply_fundamental_v2(raw_scores)
         calibrated_scores = self._calibrate_scores(raw_scores)
         items = [self._persist_score(raw_score) for raw_score in calibrated_scores]
         self.db.commit()
@@ -48,6 +56,7 @@ class ScoringService:
 
     def score_symbol(self, symbol: str) -> dict:
         raw_score = self._build_raw_score(symbol)
+        raw_score = self._apply_fundamental_v2([raw_score], self._latest_fundamental_universe())[0]
         item = self._persist_score(raw_score)
         self.db.commit()
         return item
@@ -62,7 +71,7 @@ class ScoringService:
         technical_score, technical_reasons = self._technical_score(technical)
         context_score, context_reasons = self._context_score(news)
 
-        fundamental_score, technical_score, quality_reasons = self._apply_data_quality_adjustment(
+        fundamental_score, technical_score, quality_reasons, data_quality_flag, data_quality_penalty = self._apply_data_quality_adjustment(
             symbol,
             fundamental_score,
             technical_score,
@@ -77,6 +86,9 @@ class ScoringService:
             context_score=context_score,
             reasons=reasons,
             sector=fundamental.sector if fundamental else None,
+            fundamental=fundamental,
+            data_quality_flag=data_quality_flag,
+            data_quality_penalty=data_quality_penalty,
         )
 
     def _apply_data_quality_adjustment(
@@ -84,7 +96,7 @@ class ScoringService:
         symbol: str,
         fundamental_score: float,
         technical_score: float,
-    ) -> tuple[float, float, list[str]]:
+    ) -> tuple[float, float, list[str], str | None, float]:
         quality = self.data_quality.evaluate_symbol(symbol)
         completeness_score = quality["completeness_score"]
         flags = quality["consistency_flags"]
@@ -98,15 +110,79 @@ class ScoringService:
         elif flags:
             penalty += 3
         if penalty == 0:
-            return fundamental_score, technical_score, []
+            return fundamental_score, technical_score, [], None, 0.0
         adjusted_fundamental = round(max(0, fundamental_score - penalty), 2)
         adjusted_technical = round(max(0, technical_score - (penalty / 2)), 2)
+        flag = "critical" if any(flag.startswith("critical_") for flag in flags) else "warning"
         return adjusted_fundamental, adjusted_technical, [
             (
                 f"Data quality adjustment: completeness {completeness_score:.1f}, "
                 f"flags {', '.join(flags) if flags else 'none'}, penalty {penalty:.1f}"
             )
-        ]
+        ], flag, penalty
+
+    def _apply_fundamental_v2(
+        self,
+        raw_scores: list[RawScore],
+        extra_fundamentals: list[FundamentalSnapshot] | None = None,
+    ) -> list[RawScore]:
+        fundamentals = [raw_score.fundamental for raw_score in raw_scores if raw_score.fundamental is not None]
+        if extra_fundamentals:
+            known_ids = {fundamental.id for fundamental in fundamentals}
+            fundamentals.extend(fundamental for fundamental in extra_fundamentals if fundamental.id not in known_ids)
+        by_sector: dict[str, list[FundamentalSnapshot]] = {}
+        for fundamental in fundamentals:
+            if fundamental.sector:
+                by_sector.setdefault(fundamental.sector, []).append(fundamental)
+
+        scored: list[RawScore] = []
+        for raw_score in raw_scores:
+            result = self.fundamental_v2.score(
+                raw_score.fundamental,
+                by_sector.get(raw_score.sector or "", []),
+                fundamentals,
+            )
+            reasons = [
+                (
+                    "Fundamental V2: "
+                    f"quality {result.components['quality']:.1f}, "
+                    f"growth {result.components['growth']:.1f}, "
+                    f"valuation {result.components['valuation']:.1f}, "
+                    f"balance {result.components['balance']:.1f}"
+                )
+            ] + raw_score.reasons
+            if result.flags:
+                reasons.insert(
+                    0,
+                    f"Fundamental V2 data quality: flags {', '.join(result.flags)}, penalty {result.penalty:.1f}",
+                )
+            combined_penalty = raw_score.data_quality_penalty + result.penalty
+            data_quality_flag = raw_score.data_quality_flag
+            if result.flags:
+                data_quality_flag = data_quality_flag or "warning"
+            scored.append(
+                RawScore(
+                    ticker=raw_score.ticker,
+                    snapshot_date=raw_score.snapshot_date,
+                    fundamental_score=result.score,
+                    technical_score=raw_score.technical_score,
+                    context_score=raw_score.context_score,
+                    reasons=reasons,
+                    sector=raw_score.sector,
+                    fundamental=raw_score.fundamental,
+                    fundamental_score_v2=result.score,
+                    fundamental_components_v2=result.components,
+                    data_quality_flag=data_quality_flag,
+                    data_quality_penalty=round(combined_penalty, 2),
+                )
+            )
+        return scored
+
+    def _latest_fundamental_universe(self) -> list[FundamentalSnapshot]:
+        try:
+            return [fundamental for _, fundamental in self.repo.list_latest_fundamentals()]
+        except Exception:
+            return []
 
     def _persist_score(self, raw_score: RawScore) -> dict:
         composite = round(
@@ -129,6 +205,10 @@ class ScoringService:
                 "technical_score": raw_score.technical_score,
                 "context_score": raw_score.context_score,
                 "composite_score": composite,
+                "fundamental_score_v2": raw_score.fundamental_score_v2,
+                "fundamental_components_v2": raw_score.fundamental_components_v2,
+                "data_quality_flag": raw_score.data_quality_flag,
+                "data_quality_penalty": raw_score.data_quality_penalty,
                 "action_label": action,
                 "reasons": raw_score.reasons[:12],
             },
@@ -136,6 +216,8 @@ class ScoringService:
         return {
             "symbol": raw_score.ticker.symbol,
             "composite_score": composite,
+            "fundamental_score": raw_score.fundamental_score,
+            "fundamental_score_v2": raw_score.fundamental_score_v2,
             "action_label": action,
             "reasons": raw_score.reasons[:5],
         }
@@ -153,10 +235,12 @@ class ScoringService:
                 calibrated.append(raw_score)
                 continue
 
-            fundamental = self._blend_with_percentile(
-                raw_score.fundamental_score,
-                [peer.fundamental_score for peer in peers],
-            )
+            fundamental = raw_score.fundamental_score
+            if raw_score.fundamental_components_v2 is None:
+                fundamental = self._blend_with_percentile(
+                    raw_score.fundamental_score,
+                    [peer.fundamental_score for peer in peers],
+                )
             technical = self._blend_with_percentile(
                 raw_score.technical_score,
                 [peer.technical_score for peer in peers],
@@ -178,6 +262,11 @@ class ScoringService:
                     context_score=raw_score.context_score,
                     reasons=reasons,
                     sector=raw_score.sector,
+                    fundamental=raw_score.fundamental,
+                    fundamental_score_v2=raw_score.fundamental_score_v2,
+                    fundamental_components_v2=raw_score.fundamental_components_v2,
+                    data_quality_flag=raw_score.data_quality_flag,
+                    data_quality_penalty=raw_score.data_quality_penalty,
                 )
             )
         return calibrated

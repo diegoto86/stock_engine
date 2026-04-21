@@ -10,8 +10,8 @@ router = APIRouter()
 
 
 @router.get("", response_model=list[BacktestResultRead])
-def list_backtests(db: Session = Depends(db_session)) -> list[dict]:
-    return BacktestingService(db).list_results()
+def list_backtests(limit: int = 100, db: Session = Depends(db_session)) -> list[dict]:
+    return BacktestingService(db).list_results(limit=limit)
 
 
 @router.post("/compare")
@@ -21,6 +21,8 @@ def run_backtest_comparison(
     commission_bps: float = 5.0,
     slippage_bps: float = 10.0,
     history_period: str | None = None,
+    strategy_name: str | None = None,
+    mode: str = "single",
     db: Session = Depends(db_session),
 ) -> dict:
     parsed_symbols = [symbol.strip() for symbol in symbols.split(",") if symbol.strip()] if symbols else None
@@ -30,6 +32,24 @@ def run_backtest_comparison(
         commission_bps=commission_bps,
         slippage_bps=slippage_bps,
         history_period=history_period,
+        strategy_name=strategy_name,
+        mode=mode,
+    )
+
+
+@router.post("/portfolio")
+def run_portfolio_backtest(
+    top_n: int = 10,
+    rebalance: str = "monthly",
+    history_period: str | None = None,
+    benchmark_symbol: str = "SPY",
+    db: Session = Depends(db_session),
+) -> dict:
+    return BacktestingService(db).run_portfolio(
+        top_n=top_n,
+        rebalance=rebalance,
+        history_period=history_period,
+        benchmark_symbol=benchmark_symbol,
     )
 
 
@@ -39,6 +59,8 @@ def run_backtest(
     commission_bps: float = 5.0,
     slippage_bps: float = 10.0,
     history_period: str | None = None,
+    strategy_name: str | None = None,
+    mode: str = "single",
     db: Session = Depends(db_session),
 ) -> dict:
     return BacktestingService(db).run_for_symbol(
@@ -46,6 +68,8 @@ def run_backtest(
         commission_bps=commission_bps,
         slippage_bps=slippage_bps,
         history_period=history_period,
+        strategy_name=strategy_name,
+        mode=mode,
     )
 
 

@@ -152,6 +152,24 @@ class MarketRepository:
             .limit(1)
         )
 
+    def list_latest_fundamentals(self) -> list[tuple[Ticker, FundamentalSnapshot]]:
+        latest_dates = (
+            select(FundamentalSnapshot.ticker_id, FundamentalSnapshot.snapshot_date)
+            .distinct(FundamentalSnapshot.ticker_id)
+            .order_by(FundamentalSnapshot.ticker_id, desc(FundamentalSnapshot.snapshot_date))
+            .subquery()
+        )
+        stmt = (
+            select(Ticker, FundamentalSnapshot)
+            .join(FundamentalSnapshot, FundamentalSnapshot.ticker_id == Ticker.id)
+            .join(
+                latest_dates,
+                (latest_dates.c.ticker_id == FundamentalSnapshot.ticker_id)
+                & (latest_dates.c.snapshot_date == FundamentalSnapshot.snapshot_date),
+            )
+        )
+        return list(self.db.execute(stmt).all())
+
     def latest_technical(self, ticker_id: int) -> TechnicalSnapshot | None:
         return self.db.scalar(
             select(TechnicalSnapshot)
