@@ -131,9 +131,77 @@ select:disabled {
   width: 86px;
 }
 
+.pipeline-progress {
+  border: 1px solid #d8e0e7;
+  border-radius: 8px;
+  background: #ffffff;
+  margin: 0 0 14px;
+  padding: 12px;
+}
+
+.progress-copy {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  margin-bottom: 9px;
+}
+
+.progress-copy strong {
+  font-size: 13px;
+  margin: 0;
+}
+
+.progress-copy span {
+  color: #4d5f6c;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.progress-copy em {
+  color: #60717f;
+  font-size: 12px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.progress-track {
+  position: relative;
+  overflow: hidden;
+  height: 10px;
+  border-radius: 999px;
+  background: #eef2f5;
+}
+
+.progress-track span {
+  display: block;
+  height: 100%;
+  min-width: 10px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #5aa382, #2f7d62);
+  transition: width 220ms ease;
+}
+
+.progress-track.is-indeterminate::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.62) 42%, transparent 78%);
+  content: "";
+  transform: translateX(-100%);
+  animation: progress-shine 1.2s linear infinite;
+}
+
+@keyframes progress-shine {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 .screener-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 10px;
   margin: 14px 0;
 }
@@ -644,5 +712,13 @@ td {
 
   .funnel-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .progress-copy {
+    grid-template-columns: 1fr auto;
+  }
+
+  .progress-copy span {
+    grid-column: 1 / -1;
   }
 }

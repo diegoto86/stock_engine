@@ -24,17 +24,27 @@ type PipelineGate = {
   pass: boolean;
 };
 
+type PipelineProgress = {
+  label: string;
+  detail: string;
+  value: number;
+  indeterminate?: boolean;
+};
+
+type BacktestFilter = "with_backtest" | "all" | "missing_backtest";
+
 const VALIDATION_COUNT = 100;
-const DISPLAY_COUNT = 30;
 const BACKTEST_PERIOD = "10y";
 
 export default function Backtests() {
   const [status, setStatus] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState<PipelineProgress | null>(null);
   const [rows, setRows] = useState<PipelineRow[]>([]);
   const [lastUniverse, setLastUniverse] = useState<UniverseSummary | null>(null);
   const [decisionFilter, setDecisionFilter] = useState<FinalDecision | "all">("all");
+  const [backtestFilter, setBacktestFilter] = useState<BacktestFilter>("all");
   const [search, setSearch] = useState("");
   const { data: initialOpportunities } = useAsync<Opportunity[]>(() => api.opportunities(VALIDATION_COUNT), []);
   const { data: savedBacktests } = useAsync<BacktestResult[]>(() => api.backtests(250), []);
@@ -43,51 +53,91 @@ export default function Backtests() {
     ? rows
     : mergeRows(initialOpportunities ?? [], latestBacktestsBySymbol(savedBacktests ?? []));
   const filteredRows = useMemo(
-    () => filterRows(visibleRows, decisionFilter, search),
-    [visibleRows, decisionFilter, search]
+    () => filterRows(visibleRows, decisionFilter, backtestFilter, search),
+    [visibleRows, decisionFilter, backtestFilter, search]
   );
   const summary = useMemo(() => summarizeRows(visibleRows), [visibleRows]);
 
-  async function runPipeline() {
+  async function prepareTopCandidates() {
     setRunning(true);
     setErrorText(null);
+    setProgress({
+      label: "Prepare Top 100",
+      detail: "Refreshing market data, fundamentals, technicals, news, scores, and trade plans.",
+      value: 8,
+      indeterminate: true,
+    });
     const started = performance.now();
-    setStatus("Running full analysis pipeline across the active universe.");
+    setStatus("Preparing the top scored candidates across the active universe.");
     try {
       const job = await api.runDaily();
+      setProgress({
+        label: "Prepare Top 100",
+        detail: "Pipeline completed. Loading universe funnel.",
+        value: 72,
+      });
       const universe = await api.universe();
       setLastUniverse(universe);
-      setStatus(`Scoring complete. Backtesting top ${VALIDATION_COUNT} candidates over 10 years.`);
+      setProgress({
+        label: "Prepare Top 100",
+        detail: `Loading top ${VALIDATION_COUNT} scored candidates.`,
+        value: 88,
+      });
       const opportunities = await api.opportunities(VALIDATION_COUNT);
-      const symbols = opportunities.map((item) => item.ticker.symbol).join(",");
-      const backtests = symbols
-        ? await api.compareBacktests(symbols, BACKTEST_PERIOD, { mode: "multi", limit: VALIDATION_COUNT })
-        : { items: [] as BacktestResult[], compared: 0 };
-      const bySymbol = new Map(backtests.items.map((item) => [item.symbol, item]));
-      setRows(rankRows(opportunities.map((opportunity) => ({ opportunity, backtest: bySymbol.get(opportunity.ticker.symbol) }))));
-      setStatus(`${job.message}. Ranked ${opportunities.length} candidates after scoring, trade planning, strategy selection, and backtesting in ${elapsedSeconds(started)}s.`);
+      setRows(rankRows(opportunities.map((opportunity) => ({ opportunity }))));
+      setBacktestFilter("all");
+      setProgress({
+        label: "Prepare Top 100",
+        detail: `Prepared ${opportunities.length} scored candidates. Backtests were not run.`,
+        value: 100,
+      });
+      setStatus(`${job.message}. Prepared ${opportunities.length} scored candidates without running backtests in ${elapsedSeconds(started)}s.`);
     } catch (err) {
-      setErrorText(err instanceof Error ? err.message : "Pipeline failed");
+      setErrorText(err instanceof Error ? err.message : "Top 100 preparation failed");
+      setProgress((current) => current ? { ...current, detail: "Failed before completion.", indeterminate: false } : null);
       setStatus(null);
     } finally {
       setRunning(false);
     }
   }
 
-  async function refreshCurrentTop() {
+  async function backtestTopCandidates() {
     setRunning(true);
     setErrorText(null);
+    setProgress({
+      label: "Backtest Top 100",
+      detail: `Loading top ${VALIDATION_COUNT} scored candidates.`,
+      value: 15,
+    });
     const started = performance.now();
-    setStatus(`Backtesting current top ${VALIDATION_COUNT} scored opportunities over 10 years.`);
+    setStatus(`Backtesting the top ${VALIDATION_COUNT} scored opportunities over 10 years.`);
     try {
       const opportunities = await api.opportunities(VALIDATION_COUNT);
       const symbols = opportunities.map((item) => item.ticker.symbol).join(",");
+      setProgress({
+        label: "Backtest Top 100",
+        detail: `Running 10y multi-strategy backtests for ${opportunities.length} candidates.`,
+        value: 35,
+        indeterminate: true,
+      });
       const backtests = await api.compareBacktests(symbols, BACKTEST_PERIOD, { mode: "multi", limit: VALIDATION_COUNT });
+      setProgress({
+        label: "Backtest Top 100",
+        detail: "Ranking final decisions and gates.",
+        value: 88,
+      });
       const bySymbol = new Map(backtests.items.map((item) => [item.symbol, item]));
       setRows(rankRows(opportunities.map((opportunity) => ({ opportunity, backtest: bySymbol.get(opportunity.ticker.symbol) }))));
-      setStatus(`Ranked current top ${opportunities.length} opportunities with 10y multi-strategy backtests in ${elapsedSeconds(started)}s.`);
+      setBacktestFilter("with_backtest");
+      setProgress({
+        label: "Backtest Top 100",
+        detail: `Completed ${backtests.items.length} backtests from ${backtests.compared} attempted candidates.`,
+        value: 100,
+      });
+      setStatus(`Backtested ${backtests.items.length}/${backtests.compared} top candidates and ranked ${opportunities.length} scored candidates in ${elapsedSeconds(started)}s.`);
     } catch (err) {
-      setErrorText(err instanceof Error ? err.message : "Backtest refresh failed");
+      setErrorText(err instanceof Error ? err.message : "Top 100 backtest failed");
+      setProgress((current) => current ? { ...current, detail: "Failed before completion.", indeterminate: false } : null);
       setStatus(null);
     } finally {
       setRunning(false);
@@ -95,6 +145,7 @@ export default function Backtests() {
   }
 
   const funnel = useMemo(() => lastUniverse?.funnel, [lastUniverse]);
+  const exportRows = filteredRows;
 
   return (
     <section className="pipeline-page">
@@ -102,19 +153,39 @@ export default function Backtests() {
       <h2>Top Picks</h2>
       <article className="pipeline-control">
         <span>Universe to final picks</span>
-        <strong>Top {DISPLAY_COUNT} decisions from {VALIDATION_COUNT} scored candidates, validated with 10y backtests</strong>
+        <strong>Top {VALIDATION_COUNT} scored candidates with optional 10y backtest validation</strong>
         <div className="inline-form">
-          <button disabled={running} onClick={runPipeline} type="button">
-            {running ? "Running..." : "Run full pipeline"}
+          <button
+            disabled={running}
+            onClick={prepareTopCandidates}
+            title="Refreshes the active universe data, fundamentals, technicals, news, scores, and trade plans, then loads the top 100 scored candidates. It does not run backtests."
+            type="button"
+          >
+            {running ? "Running..." : "Prepare Top 100"}
           </button>
-          <button disabled={running} onClick={refreshCurrentTop} type="button">
-            Backtest current top
+          <button
+            disabled={running}
+            onClick={backtestTopCandidates}
+            title="Runs 10y multi-strategy backtests for the current top 100 scored candidates and updates final ranking, gates, and decisions."
+            type="button"
+          >
+            Backtest Top 100
+          </button>
+          <button
+            disabled={!exportRows.length}
+            onClick={() => downloadCsv(exportRows)}
+            title="Downloads the currently visible Top Picks rows as a CSV file."
+            type="button"
+          >
+            Download CSV
           </button>
         </div>
+        {progress && <PipelineProgressBar progress={progress} running={running} />}
         <div className="screener-summary">
           <article><span>Top picks</span><strong>{summary.topPick}</strong></article>
           <article><span>Candidates</span><strong>{summary.candidate}</strong></article>
           <article><span>Watch</span><strong>{summary.watch}</strong></article>
+          <article><span>Backtested</span><strong>{summary.backtested}/{summary.total}</strong></article>
           <article><span>Avg rank score</span><strong>{summary.avgScore.toFixed(1)}</strong></article>
         </div>
         <div className="screener-filters">
@@ -138,6 +209,15 @@ export default function Backtests() {
             <option value="blocked_by_news">Blocked by news</option>
             <option value="reject">Reject</option>
           </select>
+          <select
+            aria-label="Backtest filter"
+            value={backtestFilter}
+            onChange={(event) => setBacktestFilter(event.target.value as BacktestFilter)}
+          >
+            <option value="with_backtest">Backtested only</option>
+            <option value="all">All scored candidates</option>
+            <option value="missing_backtest">Missing backtest</option>
+          </select>
         </div>
         {funnel && (
           <div className="pipeline-funnel">
@@ -152,14 +232,37 @@ export default function Backtests() {
         {errorText && <p className="error">{errorText}</p>}
       </article>
       <div className="table-scroll">
-        <PipelineTable rows={filteredRows.slice(0, DISPLAY_COUNT)} />
+        <PipelineTable rows={filteredRows} emptyMessage={emptyTableMessage(backtestFilter)} />
       </div>
     </section>
   );
 }
 
-function PipelineTable({ rows }: { rows: PipelineRow[] }) {
-  if (!rows.length) return <p>No scored opportunities yet. Run the full pipeline first.</p>;
+function PipelineProgressBar({ progress, running }: { progress: PipelineProgress; running: boolean }) {
+  const value = clamp(progress.value, 0, 100);
+  return (
+    <div className="pipeline-progress" aria-live="polite">
+      <div className="progress-copy">
+        <strong>{progress.label}</strong>
+        <span>{progress.detail}</span>
+        <em>{running ? `${Math.round(value)}%` : value >= 100 ? "Done" : `${Math.round(value)}%`}</em>
+      </div>
+      <div
+        aria-label={progress.label}
+        aria-valuemax={100}
+        aria-valuemin={0}
+        aria-valuenow={Math.round(value)}
+        className={`progress-track ${progress.indeterminate && running ? "is-indeterminate" : ""}`}
+        role="progressbar"
+      >
+        <span style={{ width: `${value}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function PipelineTable({ rows, emptyMessage }: { rows: PipelineRow[]; emptyMessage: string }) {
+  if (!rows.length) return <p>{emptyMessage}</p>;
   return (
     <table className="compact-opportunity-table pipeline-table">
       <thead>
@@ -222,6 +325,83 @@ function PipelineTable({ rows }: { rows: PipelineRow[] }) {
   );
 }
 
+function downloadCsv(rows: PipelineRow[]) {
+  const headers = [
+    "rank",
+    "symbol",
+    "name",
+    "decision",
+    "rank_score",
+    "composite_score",
+    "fundamental_score",
+    "technical_score",
+    "context_score",
+    "score_signal",
+    "gates_passed",
+    "gates_total",
+    "entry_low",
+    "entry_high",
+    "target_low",
+    "target_high",
+    "strategy",
+    "regime",
+    "backtest_return",
+    "alpha",
+    "max_drawdown",
+    "win_rate",
+    "profit_factor",
+    "sharpe",
+    "trades",
+    "sample",
+  ];
+  const records = rows.map((row, index) => [
+    index + 1,
+    row.opportunity.ticker.symbol,
+    row.opportunity.ticker.name ?? "",
+    label(row.decision),
+    row.finalScore,
+    row.opportunity.score.composite_score,
+    row.opportunity.score.fundamental_score,
+    row.opportunity.score.technical_score,
+    row.opportunity.score.context_score,
+    label(row.opportunity.score.action_label),
+    row.gates.filter((gate) => gate.pass).length,
+    row.gates.length,
+    row.opportunity.trade_plan?.entry_low ?? "",
+    row.opportunity.trade_plan?.entry_high ?? "",
+    row.opportunity.trade_plan?.exit_low ?? "",
+    row.opportunity.trade_plan?.exit_high ?? "",
+    strategyLabel(row.backtest?.strategy_name),
+    regimeLabel(row.backtest),
+    row.backtest?.total_return ?? "",
+    metric(row.backtest, "benchmark_delta") ?? "",
+    row.backtest?.max_drawdown ?? "",
+    row.backtest?.win_rate ?? "",
+    metric(row.backtest, "profit_factor") ?? "",
+    metric(row.backtest, "sharpe") ?? "",
+    row.backtest?.trade_count ?? "",
+    sampleLabel(row.backtest),
+  ]);
+  const csv = [headers, ...records].map((record) => record.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `top-picks-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function csvCell(value: string | number) {
+  const text = String(value);
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
 function rankRows(rows: Array<{ opportunity: Opportunity; backtest?: BacktestResult }>): PipelineRow[] {
   return rows
     .map((row) => {
@@ -237,12 +417,16 @@ function rankRows(rows: Array<{ opportunity: Opportunity; backtest?: BacktestRes
     .sort((a, b) => decisionPriority(a.decision) - decisionPriority(b.decision) || b.finalScore - a.finalScore);
 }
 
-function filterRows(rows: PipelineRow[], decision: FinalDecision | "all", search: string) {
+function filterRows(rows: PipelineRow[], decision: FinalDecision | "all", backtestFilter: BacktestFilter, search: string) {
   const normalizedSearch = search.trim().toUpperCase();
   return rows.filter((row) => {
     const matchesDecision = decision === "all" || row.decision === decision;
+    const matchesBacktest =
+      backtestFilter === "all" ||
+      (backtestFilter === "with_backtest" && Boolean(row.backtest)) ||
+      (backtestFilter === "missing_backtest" && !row.backtest);
     const matchesSearch = !normalizedSearch || row.opportunity.ticker.symbol.includes(normalizedSearch);
-    return matchesDecision && matchesSearch;
+    return matchesDecision && matchesBacktest && matchesSearch;
   });
 }
 
@@ -252,8 +436,20 @@ function summarizeRows(rows: PipelineRow[]) {
     topPick: rows.filter((row) => row.decision === "top_pick").length,
     candidate: rows.filter((row) => row.decision === "candidate").length,
     watch: rows.filter((row) => row.decision === "watch").length,
+    backtested: rows.filter((row) => row.backtest).length,
+    total: rows.length,
     avgScore,
   };
+}
+
+function emptyTableMessage(backtestFilter: BacktestFilter) {
+  if (backtestFilter === "with_backtest") {
+    return "No backtested candidates are available for the current filters. Run Backtest Top 100 or switch to All scored candidates.";
+  }
+  if (backtestFilter === "missing_backtest") {
+    return "No candidates are missing backtest results for the current filters.";
+  }
+  return "No scored opportunities yet. Run Prepare Top 100 first.";
 }
 
 function mergeRows(opportunities: Opportunity[], backtestsBySymbol: Map<string, BacktestResult>) {
