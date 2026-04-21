@@ -109,14 +109,14 @@ class MarketRepository:
     def get_daily_bars(self, ticker_id: int, limit: int | None = None) -> list[PriceBarDaily]:
         stmt = select(PriceBarDaily).where(PriceBarDaily.ticker_id == ticker_id).order_by(PriceBarDaily.date)
         if limit:
-            stmt = stmt.order_by(desc(PriceBarDaily.date)).limit(limit)
+            stmt = stmt.order_by(None).order_by(desc(PriceBarDaily.date)).limit(limit)
             return list(reversed(list(self.db.scalars(stmt))))
         return list(self.db.scalars(stmt))
 
     def get_weekly_bars(self, ticker_id: int, limit: int | None = None) -> list[PriceBarWeekly]:
         stmt = select(PriceBarWeekly).where(PriceBarWeekly.ticker_id == ticker_id).order_by(PriceBarWeekly.week_start)
         if limit:
-            stmt = stmt.order_by(desc(PriceBarWeekly.week_start)).limit(limit)
+            stmt = stmt.order_by(None).order_by(desc(PriceBarWeekly.week_start)).limit(limit)
             return list(reversed(list(self.db.scalars(stmt))))
         return list(self.db.scalars(stmt))
 
