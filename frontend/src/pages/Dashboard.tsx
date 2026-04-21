@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { api, type Opportunity } from "../api/client";
 import { useAsync } from "../hooks/useAsync";
 
@@ -7,28 +8,86 @@ type DashboardProps = {
 
 export default function Dashboard({ apiStatus }: DashboardProps) {
   const { data, error, loading, setData } = useAsync<Opportunity[]>(() => api.opportunities(), []);
+  const [jobStatus, setJobStatus] = useState<string | null>(null);
+  const [jobError, setJobError] = useState<string | null>(null);
+  const [runningAction, setRunningAction] = useState<"daily" | "setup" | "outcomes" | null>(null);
 
   async function runDaily() {
-    await api.runDaily();
-    setData(await api.opportunities());
+    setRunningAction("daily");
+    setJobError(null);
+    setJobStatus("Running daily update. This can take a minute while market data, fundamentals, news, scoring, and the report refresh.");
+    try {
+      const result = await api.runDaily();
+      const updated = await api.opportunities();
+      setData(updated);
+      setJobStatus(`${result.message}. Report ${result.report_id ?? "not generated"}. Loaded ${updated.length} opportunities.`);
+    } catch (err) {
+      setJobError(err instanceof Error ? err.message : "Daily update failed");
+      setJobStatus(null);
+    } finally {
+      setRunningAction(null);
+    }
   }
 
   async function seedAndRefresh() {
-    await api.seedUniverse();
-    await api.refreshMarketData();
-    await runDaily();
+    setRunningAction("setup");
+    setJobError(null);
+    setJobStatus("Seeding universe and refreshing initial market data.");
+    try {
+      await api.seedUniverse();
+      await api.refreshMarketData();
+      setRunningAction(null);
+      await runDaily();
+    } catch (err) {
+      setJobError(err instanceof Error ? err.message : "Seed and refresh failed");
+      setJobStatus(null);
+      setRunningAction(null);
+    }
+  }
+
+  async function refreshOutcomes() {
+    setRunningAction("outcomes");
+    setJobError(null);
+    setJobStatus("Refreshing forward outcome tracking.");
+    try {
+      const result = await api.refreshOutcomes();
+      setJobStatus(`Outcome refresh complete. Upserted ${result.upserted}; pending ${result.pending}.`);
+    } catch (err) {
+      setJobError(err instanceof Error ? err.message : "Outcome refresh failed");
+      setJobStatus(null);
+    } finally {
+      setRunningAction(null);
+    }
   }
 
   const top = data?.slice(0, 5) ?? [];
+  const isRunning = runningAction !== null;
 
   return (
     <section>
       <p className="eyebrow">Daily scan</p>
       <h2>Research dashboard</h2>
-      <div className="actions">
-        <button onClick={seedAndRefresh} type="button">Seed, refresh, run daily</button>
-        <button onClick={runDaily} type="button">Run daily job</button>
-      </div>
+      <article className="daily-update">
+        <span>Daily update</span>
+        <strong>Refresh tomorrow's suggestions</strong>
+        <p>
+          Run this once per market day after new prices are available. It refreshes yfinance data,
+          Finnhub news, scores, and the daily report.
+        </p>
+        <div className="actions">
+          <button disabled={isRunning} onClick={runDaily} type="button">
+            {runningAction === "daily" ? "Running daily job..." : "Run daily job"}
+          </button>
+          <button disabled={isRunning} onClick={refreshOutcomes} type="button">
+            {runningAction === "outcomes" ? "Refreshing outcomes..." : "Refresh outcomes"}
+          </button>
+          <button disabled={isRunning} onClick={seedAndRefresh} type="button">
+            {runningAction === "setup" ? "Preparing data..." : "Seed, refresh, run daily"}
+          </button>
+        </div>
+        {jobStatus && <p className="success">{jobStatus}</p>}
+        {jobError && <p className="error">{jobError}</p>}
+      </article>
       <div className="metric-grid">
         <article><span>API status</span><strong>{apiStatus}</strong></article>
         <article><span>Opportunity candidates</span><strong>{data?.length ?? 0}</strong></article>

@@ -28,6 +28,7 @@ export const api = {
     }),
   runDaily: () => request<{ status: string; message: string; report_id?: number }>("/api/v1/jobs/run-daily?limit=10", { method: "POST" }),
   runWeekly: () => request<{ status: string; message: string; report_id?: number }>("/api/v1/jobs/run-weekly?limit=15", { method: "POST" }),
+  refreshOutcomes: () => request<{ status: string; upserted: number; pending: number }>("/api/v1/outcomes/refresh?limit=500", { method: "POST" }),
   generateReport: () => request<{ report_id: number; email_status: string; email_preview: string }>("/api/v1/reports/generate", { method: "POST" }),
   runBacktest: (ticker: string) => request<BacktestResult | { status: string; symbol: string }>(`/api/v1/backtests/${ticker}`, { method: "POST" })
 };

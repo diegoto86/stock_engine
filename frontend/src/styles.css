@@ -83,6 +83,12 @@ nav button:hover {
   padding: 10px 12px;
 }
 
+.actions button:disabled,
+.inline-form button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 input {
   border: 1px solid #b8c6d1;
   border-radius: 8px;
@@ -92,6 +98,18 @@ input {
 
 .error {
   color: #9d2d24;
+}
+
+.success {
+  color: #1f6f43;
+}
+
+.daily-update {
+  margin-bottom: 24px;
+}
+
+.daily-update p {
+  margin: 10px 0 16px;
 }
 
 .status {
