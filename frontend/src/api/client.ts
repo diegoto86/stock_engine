@@ -15,7 +15,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 export const api = {
   health: () => request<{ status: string }>("/api/v1/health"),
   settings: () => request<AppSettings>("/api/v1/settings"),
-  opportunities: () => request<Opportunity[]>("/api/v1/opportunities/latest?limit=25"),
+  universe: () => request<UniverseSummary>("/api/v1/universe"),
+  opportunities: () => request<Opportunity[]>("/api/v1/opportunities/latest?limit=500"),
   stock: (ticker: string) => request<StockDetail>(`/api/v1/stocks/${ticker}`),
   reports: () => request<Report[]>("/api/v1/reports"),
   latestReport: () => request<Report>("/api/v1/reports/latest"),
@@ -24,10 +25,10 @@ export const api = {
   refreshMarketData: (symbols?: string[]) =>
     request<{ refreshed: number }>("/api/v1/market-data/refresh", {
       method: "POST",
-      body: JSON.stringify({ symbols, period: "2y", limit: symbols ? undefined : 10 })
+      body: JSON.stringify({ symbols, period: "2y", limit: symbols ? undefined : 500 })
     }),
-  runDaily: () => request<{ status: string; message: string; report_id?: number }>("/api/v1/jobs/run-daily?limit=10", { method: "POST" }),
-  runWeekly: () => request<{ status: string; message: string; report_id?: number }>("/api/v1/jobs/run-weekly?limit=15", { method: "POST" }),
+  runDaily: () => request<{ status: string; message: string; report_id?: number }>("/api/v1/jobs/run-daily?limit=500", { method: "POST" }),
+  runWeekly: () => request<{ status: string; message: string; report_id?: number }>("/api/v1/jobs/run-weekly?limit=500", { method: "POST" }),
   refreshOutcomes: () => request<{ status: string; upserted: number; pending: number }>("/api/v1/outcomes/refresh?limit=500", { method: "POST" }),
   generateReport: () => request<{ report_id: number; email_status: string; email_preview: string }>("/api/v1/reports/generate", { method: "POST" }),
   runBacktest: (ticker: string) => request<BacktestResult | { status: string; symbol: string }>(`/api/v1/backtests/${ticker}`, { method: "POST" })
@@ -56,6 +57,28 @@ export type Score = {
 export type Opportunity = {
   ticker: Ticker;
   score: Score;
+};
+
+export type UniverseSymbol = {
+  symbol: string;
+  name?: string | null;
+  region?: string | null;
+  universe: string;
+};
+
+export type UniverseSummary = {
+  total_active: number;
+  by_universe: Record<string, number>;
+  funnel: {
+    universe: number;
+    with_price_data: number;
+    with_fundamentals: number;
+    with_technicals: number;
+    with_news: number;
+    with_scores: number;
+    data_quality_acceptable: number;
+  };
+  symbols: UniverseSymbol[];
 };
 
 export type StockDetail = {

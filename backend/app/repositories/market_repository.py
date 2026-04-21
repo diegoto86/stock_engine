@@ -44,14 +44,15 @@ class MarketRepository:
         name: str | None = None,
         exchange: str | None = None,
         region: str | None = None,
-        universe: str = "manual",
+        universe: str | None = "manual",
     ) -> Ticker:
         ticker = self.get_ticker(symbol)
         if ticker:
             ticker.name = name or ticker.name
             ticker.exchange = exchange or ticker.exchange
             ticker.region = region or ticker.region
-            ticker.universe = universe or ticker.universe
+            if universe and (universe != "manual" or ticker.universe == "manual"):
+                ticker.universe = universe
             ticker.is_active = True
             return ticker
         ticker = Ticker(

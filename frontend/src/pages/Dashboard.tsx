@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, type Opportunity } from "../api/client";
+import { api, type Opportunity, type UniverseSummary } from "../api/client";
 import { useAsync } from "../hooks/useAsync";
 
 type DashboardProps = {
@@ -8,6 +8,7 @@ type DashboardProps = {
 
 export default function Dashboard({ apiStatus }: DashboardProps) {
   const { data, error, loading, setData } = useAsync<Opportunity[]>(() => api.opportunities(), []);
+  const { data: universe, error: universeError, setData: setUniverse } = useAsync<UniverseSummary>(() => api.universe(), []);
   const [jobStatus, setJobStatus] = useState<string | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
   const [runningAction, setRunningAction] = useState<"daily" | "setup" | "outcomes" | null>(null);
@@ -19,8 +20,10 @@ export default function Dashboard({ apiStatus }: DashboardProps) {
     try {
       const result = await api.runDaily();
       const updated = await api.opportunities();
+      const updatedUniverse = await api.universe();
       setData(updated);
-      setJobStatus(`${result.message}. Report ${result.report_id ?? "not generated"}. Loaded ${updated.length} opportunities.`);
+      setUniverse(updatedUniverse);
+      setJobStatus(`${result.message}. Report ${result.report_id ?? "not generated"}. Scored ${updatedUniverse.funnel.with_scores} of ${updatedUniverse.funnel.universe} active symbols.`);
     } catch (err) {
       setJobError(err instanceof Error ? err.message : "Daily update failed");
       setJobStatus(null);
@@ -36,6 +39,7 @@ export default function Dashboard({ apiStatus }: DashboardProps) {
     try {
       await api.seedUniverse();
       await api.refreshMarketData();
+      setUniverse(await api.universe());
       setRunningAction(null);
       await runDaily();
     } catch (err) {
@@ -90,9 +94,13 @@ export default function Dashboard({ apiStatus }: DashboardProps) {
       </article>
       <div className="metric-grid">
         <article><span>API status</span><strong>{apiStatus}</strong></article>
-        <article><span>Opportunity candidates</span><strong>{data?.length ?? 0}</strong></article>
+        <article><span>Active universe</span><strong>{universe?.total_active ?? 0}</strong></article>
+        <article><span>Scored symbols</span><strong>{universe?.funnel.with_scores ?? data?.length ?? 0}</strong></article>
+        <article><span>Displayed opportunities</span><strong>{data?.length ?? 0}</strong></article>
         <article><span>Latest analysis</span><strong>{top[0]?.score.snapshot_date ?? "None"}</strong></article>
       </div>
+      {universeError && <p className="error">{universeError}</p>}
+      {universe && <UniverseFunnel universe={universe} />}
       {loading && <p>Loading opportunities...</p>}
       {error && <p className="error">{error}</p>}
       <OpportunityTable items={top} />
@@ -118,5 +126,38 @@ function OpportunityTable({ items }: { items: Opportunity[] }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+function UniverseFunnel({ universe }: { universe: UniverseSummary }) {
+  const phases = [
+    ["Universe", universe.funnel.universe],
+    ["Price data", universe.funnel.with_price_data],
+    ["Fundamentals", universe.funnel.with_fundamentals],
+    ["Technicals", universe.funnel.with_technicals],
+    ["News", universe.funnel.with_news],
+    ["Scores", universe.funnel.with_scores],
+    ["Quality OK", universe.funnel.data_quality_acceptable],
+  ];
+
+  return (
+    <article className="funnel-panel">
+      <span>Universe funnel</span>
+      <strong>{universe.total_active} active symbols</strong>
+      <div className="funnel-grid">
+        {phases.map(([label, value]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <strong>{value}</strong>
+          </div>
+        ))}
+      </div>
+      <details>
+        <summary>Show current universe symbols</summary>
+        <p className="symbol-list">
+          {universe.symbols.map((item) => `${item.symbol} (${item.universe})`).join(", ")}
+        </p>
+      </details>
+    </article>
   );
 }

@@ -112,6 +112,31 @@ input {
   margin: 10px 0 16px;
 }
 
+.funnel-panel {
+  margin-bottom: 24px;
+}
+
+.funnel-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.funnel-grid div {
+  border: 1px solid #d8e0e7;
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.funnel-grid strong {
+  font-size: 20px;
+}
+
+.symbol-list {
+  line-height: 1.7;
+}
+
 .status {
   margin-top: auto;
   border-radius: 8px;
@@ -142,7 +167,7 @@ h2 {
 
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 24px;
 }
@@ -202,5 +227,9 @@ td {
 
   .metric-grid {
     grid-template-columns: 1fr;
+  }
+
+  .funnel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
